@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quobo Verfolgungsjagd</title>
+<meta name="claude:search" content="Interaktives Spielfeld für Qobo-Roboterschnecken. Programmierkarten wie Start, Geradeaus, Links, Rechts, Polizei und Ziel auf ein Raster ziehen, dann fahren zwei Schnecken den Weg animiert ab. Die Code-Liste mit Anzahl je Karte entsteht automatisch. Ähnlich wie ein Bee-Bot- oder Coding-Karten-Simulator für die Grundschule.">
+<style>
+@font-face{font-family:Sniglet;src:url(data:font/woff2;base64,{{SNIGLET}}) format("woff2")}
+@font-face{font-family:Grundschrift;src:url(data:font/woff2;base64,{{GS}}) format("woff2");font-weight:400}
+@font-face{font-family:Grundschrift;src:url(data:font/woff2;base64,{{GSB}}) format("woff2");font-weight:700}
+:root{color-scheme:light dark;
+  --akzent:#2a5970;--marker:#f4c20d;--font-headline:Sniglet,"Century Gothic",sans-serif;--font-body:Grundschrift,"Century Gothic",sans-serif;
+  --bg:light-dark(#fff,#14232b);--ink:light-dark(#19242d,#eef3f5);--muted:light-dark(#596770,#a9b8bf);
+  --line:light-dark(#c9d3d8,#3b5360);--feld:light-dark(#f3f7f8,#1c313b);--zelle:light-dark(#fff,#223a46);
+  --orange:#f08a24;--pink:#e2569b;--blau:#2f6fe0;--card:light-dark(#fff,#1c313b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--font-body);overflow-x:clip}
+h1{font:400 clamp(30px,5vw,44px)/1.05 var(--font-headline);margin:0}
+header{max-width:1240px;margin:0 auto;padding:18px 16px 6px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+header p{margin:0;color:var(--muted)}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:22px;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.links{display:flex;flex-direction:column;gap:10px;align-items:center}
+.palette{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pk{width:66px;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid transparent;border-radius:14px;padding:4px;background:none;color:var(--ink);font:13px var(--font-body);cursor:grab;touch-action:none;user-select:none}
+.pk img{width:54px;height:54px;border-radius:9px;display:block;pointer-events:none}
+.pk.gewaehlt{border-color:var(--akzent);background:color-mix(in srgb,var(--akzent) 12%,transparent)}
+.pk:focus-visible,button:focus-visible{outline:3px solid var(--marker);outline-offset:2px}
+.brett{position:relative;width:min(92vw,calc((100vh - 190px)*5/9),430px);aspect-ratio:5/9;background:var(--feld);border:3px solid var(--ink);border-radius:10px;padding:0;touch-action:none;user-select:none}
+.raster{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(9,1fr)}
+.z{border:1px dashed var(--line);display:grid;place-items:center;position:relative}
+.z img{width:86%;height:86%;border-radius:12%;display:block;pointer-events:none;transition:transform .2s}
+.z.fest img{opacity:.95}
+.z.liest img{transform:scale(1.08);box-shadow:0 0 0 3px var(--marker)}
+.z.ziel-hover{background:color-mix(in srgb,var(--akzent) 18%,transparent)}
+.zbadge{position:absolute;bottom:2px;right:4px;font:700 13px var(--font-headline);color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
+.schnecke{position:absolute;width:20%;height:calc(100%/9);left:0;top:0;pointer-events:none;transition:left var(--t,.7s) ease-in-out,top var(--t,.7s) ease-in-out;z-index:3}
+.schnecke .dreh{width:100%;height:100%;display:grid;place-items:center;transition:transform calc(var(--t,.7s)*.6) ease-in-out}
+.schnecke svg{width:78%;height:78%;overflow:visible;filter:drop-shadow(0 3px 3px rgba(0,0,0,.25))}
+.schnecke .blaulicht{opacity:0}
+.schnecke.polizei .blaulicht{opacity:1;animation:blink .35s steps(2) infinite}
+@keyframes blink{50%{fill:#e23b3b}}
+.schnecke.wackel .dreh{animation:wackel .5s ease-in-out 2}
+@keyframes wackel{25%{transform:rotate(var(--r)) translateX(-4%)}75%{transform:rotate(var(--r)) translateX(4%)}}
+.ghost{position:fixed;width:62px;height:62px;border-radius:10px;pointer-events:none;z-index:50;transform:translate(-50%,-50%) rotate(-4deg);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.knoepfe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:16px var(--font-headline);min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--akzent);background:var(--card);color:var(--ink);cursor:pointer}
+button.haupt{background:var(--akzent);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.tempo{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px}
+.rechts{display:flex;flex-direction:column;gap:16px}
+.meldung{font:clamp(22px,3vw,30px)/1.15 var(--font-headline);min-height:1.2em}
+.meldung.erwischt{color:var(--blau)}
+.codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.code{border:2px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
+.code.a{border-color:color-mix(in srgb,var(--orange) 70%,transparent)}
+.code.b{border-color:color-mix(in srgb,var(--pink) 70%,transparent)}
+.code h2{font:400 20px var(--font-headline);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.code h2 svg{width:30px;height:30px}
+.code ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.code li{display:flex;align-items:center;gap:10px}
+.nr{width:20px;text-align:right;color:var(--muted);font-size:15px}
+.anz{width:40px;height:40px;border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font:20px var(--font-headline)}
+.code li img{width:40px;height:40px;border-radius:8px}
+.code li.jetzt .anz{border-color:var(--marker);background:color-mix(in srgb,var(--marker) 30%,transparent)}
+.slot{width:40px;height:40px;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;padding:0;background:none;touch-action:none}
+.slot img{width:100%;height:100%;border-radius:7px;pointer-events:none}
+.slot.ziel-hover{border-color:var(--akzent);background:color-mix(in srgb,var(--akzent) 18%,transparent)}
+button.anz{min-height:0;padding:0;border-width:2px;border-color:var(--line);cursor:pointer}
+.mark{font:22px var(--font-headline);width:24px}
+.mark.ok{color:#2e8b57}.mark.falsch{color:#d2453a}
+.kname{min-width:5.5em}
+.plus{min-height:36px;font-size:14px;margin-top:8px}
+.modus{display:flex;border:2px solid var(--akzent);border-radius:12px;overflow:hidden;width:max-content}
+.modus button{border:0;border-radius:0;min-height:40px}
+.modus button[aria-pressed=true]{background:var(--akzent);color:#fff}
+.hinweis{color:var(--muted);font-size:15px;margin:6px 0 0}
+.regel{color:var(--muted);font-size:15px;margin:0}
+@media(prefers-reduced-motion:reduce){.schnecke,.schnecke .dreh{transition:none}.schnecke.polizei .blaulicht,.schnecke.wackel .dreh{animation:none}}
+</style></head><body>
+<header><h1>Verfolgungsjagd</h1><p>Karten aufs Feld ziehen, dann „Los“. Erwischt, wenn die Polizei den Räuber berührt.</p></header>
+<main>
+<section class="links">
+  <div class="palette" id="palette"></div>
+  <div class="brett" id="brett"><div class="raster" id="raster"></div></div>
+  <div class="knoepfe">
+    <button class="haupt" id="los">Los</button>
+    <button id="schritt">Schritt</button>
+    <button id="zurueck">Zurück auf Start</button>
+  </div>
+</section>
+<section class="rechts" id="rechtsCodes">
+  <div class="modus" role="group" aria-label="Code"><button id="mSelbst" aria-pressed="true">Code selbst schreiben</button><button id="mAuto" aria-pressed="false">Code automatisch</button></div>
+  <div class="meldung" id="meldung" aria-live="polite"></div>
+  <div class="codes">
+    <div class="code a"><h2>{{SNAIL_A}}Schnecke A: Räuber</h2><ol id="codeA"></ol><button class="plus" data-plus="A">+ Zeile</button><p class="hinweis" id="endeA"></p></div>
+    <div class="code b"><h2>{{SNAIL_B}}Schnecke B: Polizei</h2><ol id="codeB"></ol><button class="plus" data-plus="B">+ Zeile</button><p class="hinweis" id="endeB"></p></div>
+  </div>
+  <div class="knoepfe" style="justify-content:flex-start">
+    <button id="beispiel">Beispiel laden</button>
+    <button id="pruefen">Code prüfen</button>
+    <button id="leeren">Feld leeren</button>
+    <button id="codeLeeren">Code leeren</button>
+    <button id="ton" aria-pressed="true">Ton an</button>
+    <label class="tempo">Tempo <input type="range" id="tempo" min="300" max="1500" step="100" value="900" style="direction:rtl"></label>
+  </div>
+  <p class="regel">Tippen: Karte wählen, dann aufs Feld tippen. Karte auf dem Feld antippen oder vom Feld ziehen: weg. Im Code: Karte ins leere Feld ziehen, Zahl antippen zählt hoch.</p>
+</section>
+</main>
+<script>
+{
+const BILD={{BILDER}};
+const NAME={start:'Start',geradeaus:'Geradeaus',links:'Links',rechts:'Rechts',polizei:'Polizei',ziel:'Ziel'};
+const ARTEN=['geradeaus','links','rechts','polizei','ziel'];
+const SP=5,ZE=9,STARTS={A:[8,0],B:[8,4]};
+const SVG={A:`{{SNAIL_A}}`,B:`{{SNAIL_B}}`};
+let feld={};      // "r,c" -> art
+let gewaehlt=null,laeuft=false,timer=null,tonAn=true,fertig=false;
+let sn={};
+let modus='selbst',marken=null;
+const leer=()=>[{art:'start',n:1},...Array.from({length:6},()=>({art:null,n:1}))];
+let eigen={A:leer(),B:leer()};
+const $=id=>document.getElementById(id);
+const key=(r,c)=>r+','+c;
+const istStart=(r,c)=>Object.values(STARTS).some(([a,b])=>a===r&&b===c);
+
+// Palette
+$('palette').innerHTML=ARTEN.map(a=>`<button class="pk" data-art="${a}" aria-label="${NAME[a]}"><img src="${BILD[a]}" alt=""><span>${NAME[a]}</span></button>`).join('');
+// Raster
+const zellen=[];
+for(let r=0;r<ZE;r++)for(let c=0;c<SP;c++)zellen.push(`<div class="z" data-r="${r}" data-c="${c}"></div>`);
+$('raster').innerHTML=zellen.join('');
+for(const id of ['A','B']){const d=document.createElement('div');d.className='schnecke';d.id='s'+id;d.innerHTML=`<div class="dreh">${SVG[id]}</div>`;$('brett').appendChild(d)}
+
+function zelle(r,c){return $('raster').children[r*SP+c]}
+function zeichneFeld(){
+  for(let r=0;r<ZE;r++)for(let c=0;c<SP;c++){
+    const z=zelle(r,c),s=istStart(r,c),art=s?'start':feld[key(r,c)];
+    z.classList.toggle('fest',s);
+    z.innerHTML=art?`<img src="${BILD[art]}" alt="${NAME[art]}">`+(s?`<span class="zbadge" style="background:${c===0?'var(--orange)':'var(--pink)'}">${c===0?'A':'B'}</span>`:''):'';
+  }
+  zeichneCode();
+}
+
+// Regeln der Karten
+function liesSchritt(s){
+  const art=istStart(s.r,s.c)&&s.erster?'start':feld[key(s.r,s.c)];
+  if(istStart(s.r,s.c)&&!s.erster&&!feld[key(s.r,s.c)])return{stop:'Keine Karte unter der Schnecke'};
+  if(!art)return{stop:'Keine Karte unter der Schnecke'};
+  if(art==='ziel')return{art,stop:'Am Ziel'};
+  let d=s.d;
+  if(art==='rechts')d=(d+1)%4;
+  if(art==='links')d=(d+3)%4;
+  const r=s.r+[-1,0,1,0][d],c=s.c+[0,1,0,-1][d];
+  if(r<0||r>=ZE||c<0||c>=SP)return{art,stop:'Fährt über den Rand',d};
+  return{art,r,c,d};
+}
+function neueSchnecke(id){const[r,c]=STARTS[id];return{id,r,c,d:0,rot:0,erster:true,stop:null,polizei:false}}
+function spur(id){
+  const s=neueSchnecke(id),liste=[];let ende='';
+  for(let i=0;i<60;i++){
+    const x=liesSchritt(s);
+    if(x.art)liste.push(x.art);
+    if(x.stop){ende=x.stop;break}
+    s.r=x.r;s.c=x.c;s.d=x.d;s.erster=false;
+    if(i===59)ende='Läuft im Kreis';
+  }
+  const gruppen=[];
+  for(const a of liste){const g=gruppen.at(-1);if(g&&g.art===a&&a!=='start'&&a!=='ziel'&&a!=='polizei')g.n++;else gruppen.push({art:a,n:1})}
+  return{gruppen,ende};
+}
+let aktiv={A:-1,B:-1},zaehl={A:[],B:[]};
+function zeichneCode(){
+  for(const id of ['A','B']){
+    const{gruppen,ende}=spur(id);
+    zaehl[id]=gruppen;
+    if(modus==='auto'){
+      $('code'+id).innerHTML=gruppen.map((g,i)=>`<li data-i="${i}"><span class="nr">${i+1}</span><span class="anz">${g.n}</span><span>x</span><img src="${BILD[g.art]}" alt=""><span>${NAME[g.art]}</span></li>`).join('');
+      $('ende'+id).textContent=ende==='Am Ziel'?'':ende?'Achtung: '+ende+'.':'';
+    }else{
+      const m=marken&&marken[id];
+      $('code'+id).innerHTML=eigen[id].map((g,i)=>`<li data-i="${i}"><span class="nr">${i+1}</span><button class="anz" data-id="${id}" data-i="${i}" aria-label="Anzahl ${g.n}"${i===0?' disabled':''}>${g.n}</button><span>x</span><button class="slot" data-id="${id}" data-i="${i}" aria-label="Karte ${g.art?NAME[g.art]:'leer'}"${i===0?' disabled':''}>${g.art?`<img src="${BILD[g.art]}" alt="">`:''}</button><span class="kname">${g.art?NAME[g.art]:''}</span><span class="mark ${m&&m[i]!==undefined?(m[i]?'ok':'falsch'):''}">${m&&m[i]!==undefined?(m[i]?'✓':'✗'):''}</span></li>`).join('');
+      $('ende'+id).textContent=m&&m.text||'';
+    }
+    document.querySelector(`[data-plus="${id}"]`).hidden=modus==='auto';
+  }
+}
+
+function flach(gr){const f=[];gr.forEach((g,i)=>{if(g.art)for(let k=0;k<g.n;k++)f.push({art:g.art,i})});return f}
+function pruefe(){
+  marken={};let alle=true;
+  for(const id of ['A','B']){
+    const soll=flach(spur(id).gruppen),ist=flach(eigen[id]),m={};
+    ist.forEach((x,k)=>{const ok=soll[k]&&soll[k].art===x.art;m[x.i]=(m[x.i]===undefined?true:m[x.i])&&ok});
+    const fehlt=soll.length-ist.length;
+    const falsch=Object.values(m).filter(v=>!v).length;
+    m.text=falsch?`${falsch} ${falsch===1?'Zeile stimmt':'Zeilen stimmen'} nicht.`:fehlt>0?`Es fehlen noch ${fehlt} ${fehlt===1?'Karte':'Karten'}.`:'Code stimmt.';
+    if(falsch||fehlt>0)alle=false;
+    marken[id]=m;
+  }
+  zeichneCode();
+  melde(alle?'Beide Codes stimmen!':'Noch nicht ganz.',alle?'erwischt':'');
+}
+// Schnecken zeigen
+function setze(s,sofort){
+  const el=$('s'+s.id);
+  el.style.setProperty('--t',sofort?'0s':(tempo()/1000*.8)+'s');
+  el.style.left=(s.c*100/SP)+'%';el.style.top=(s.r*100/ZE)+'%';
+  const dreh=el.firstElementChild;dreh.style.transform=`rotate(${s.rot}deg)`;el.style.setProperty('--r',s.rot+'deg');
+  el.classList.toggle('polizei',s.polizei);
+  // zwei auf einem Feld: leicht versetzen
+  const andere=sn[s.id==='A'?'B':'A'];
+  const dabei=andere&&andere.r===s.r&&andere.c===s.c;
+  el.style.translate=dabei?(s.id==='A'?'-14% -8%':'14% 8%'):'0 0';
+}
+function zurueck(){
+  stopp();fertig=false;
+  sn={A:neueSchnecke('A'),B:neueSchnecke('B')};
+  setze(sn.A,true);setze(sn.B,true);
+  aktiv={A:-1,B:-1};markiere();
+  document.querySelectorAll('.z.liest').forEach(z=>z.classList.remove('liest'));
+  melde('');knoepfe();
+}
+function markiere(){for(const id of ['A','B'])[...$('code'+id).children].forEach((li,i)=>li.classList.toggle('jetzt',i===aktiv[id]))}
+function melde(t,kl){const m=$('meldung');m.textContent=t;m.className='meldung'+(kl?' '+kl:'')}
+
+// ein Takt fuer beide Schnecken
+function takt(){
+  if(fertig)return;
+  document.querySelectorAll('.z.liest').forEach(z=>z.classList.remove('liest'));
+  for(const id of ['A','B']){
+    const s=sn[id];if(s.stop)continue;
+    const x=liesSchritt(s);
+    if(x.art){
+      zelle(s.r,s.c).classList.add('liest');
+      // Position in der Code-Liste mitfuehren
+      s.gelesen=s.gelesen||0;
+      if(modus==='auto'){const g=zaehl[id];let k=0,pos=-1;for(let i=0;i<g.length;i++){k+=g[i].n;if(k>s.gelesen){pos=i;break}}aktiv[id]=pos}
+      else{const f=flach(eigen[id]);aktiv[id]=f[s.gelesen]?f[s.gelesen].i:-1}
+      s.gelesen++;
+    }
+    if(x.art==='polizei'&&!s.polizei){s.polizei=true;sirene()}
+    if(x.d!==undefined&&x.d!==s.d){const diff=((x.d-s.d+4)%4===1)?90:-90;s.rot+=diff;s.d=x.d}
+    if(x.stop){s.stop=x.stop;if(x.stop!=='Am Ziel'){$('s'+id).classList.add('wackel');setTimeout(()=>$('s'+id).classList.remove('wackel'),1000)}}
+    else{s.r=x.r;s.c=x.c}
+    s.erster=false;
+  }
+  setze(sn.A);setze(sn.B);markiere();
+  const p=[sn.A,sn.B].find(s=>s.polizei),rb=p===sn.A?sn.B:sn.A;
+  if(p&&Math.abs(p.r-rb.r)+Math.abs(p.c-rb.c)<=1){fertig=true;stopp();setTimeout(()=>{if(modus==='selbst'){pruefe();melde('Erwischt! '+$('meldung').textContent,'erwischt')}else melde('Erwischt!','erwischt');jubel()},tempo()*.8);knoepfe();return}
+  if(sn.A.stop&&sn.B.stop){fertig=true;stopp();
+    const t=!sn.A.polizei&&!sn.B.polizei?'Keine Polizei unterwegs.':'Der Räuber entkommt.';
+    setTimeout(()=>{if(modus==='selbst')pruefe();else melde(t)},tempo()*.8);knoepfe()}
+}
+function tempo(){return +$('tempo').value}
+function los(){if(fertig)zurueck();if(laeuft){stopp();knoepfe();return}laeuft=true;knoepfe();takt();timer=setInterval(takt,tempo())}
+function stopp(){laeuft=false;clearInterval(timer)}
+function knoepfe(){$('los').textContent=laeuft?'Pause':fertig?'Nochmal':'Los';$('schritt').disabled=laeuft||fertig}
+
+// Ton
+let ctx;
+function audio(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();return ctx}catch(e){return null}}
+function sirene(){if(!tonAn)return;const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type='triangle';
+  const t=a.currentTime;for(let i=0;i<6;i++)o.frequency.setValueAtTime(i%2?660:880,t+i*.22);
+  g.gain.setValueAtTime(.12,t);g.gain.linearRampToValueAtTime(0,t+1.35);o.connect(g).connect(a.destination);o.start(t);o.stop(t+1.4)}
+function jubel(){if(!tonAn)return;const a=audio();if(!a)return;[523,659,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.12;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.linearRampToValueAtTime(0,t+.25);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.3)})}
+
+// Ziehen und Tippen
+let zug=null;
+function zelleBei(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('.z'):null}
+function slotBei(x,y){const el=document.elementFromPoint(x,y);const s=el&&el.closest?el.closest('.slot'):null;return s&&!s.disabled?s:null}
+function aendern(){marken=null;zurueck();zeichneFeld()}
+document.addEventListener('pointerdown',e=>{
+  const pk=e.target.closest('.pk'),z=e.target.closest('.z');
+  if(pk)zug={art:pk.dataset.art,von:null,x:e.clientX,y:e.clientY,pk};
+  else if(z&&!z.classList.contains('fest')&&feld[key(+z.dataset.r,+z.dataset.c)])zug={art:feld[key(+z.dataset.r,+z.dataset.c)],von:z,x:e.clientX,y:e.clientY};
+  else if(z&&!z.classList.contains('fest')&&gewaehlt){feld[key(+z.dataset.r,+z.dataset.c)]=gewaehlt;aendern();return}
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('pointermove',e=>{
+  if(!zug)return;
+  if(!zug.ghost&&Math.hypot(e.clientX-zug.x,e.clientY-zug.y)>6){zug.ghost=Object.assign(document.createElement('img'),{src:BILD[zug.art],className:'ghost'});document.body.appendChild(zug.ghost)}
+  if(zug.ghost){zug.ghost.style.left=e.clientX+'px';zug.ghost.style.top=e.clientY+'px';
+    document.querySelectorAll('.ziel-hover').forEach(z=>z.classList.remove('ziel-hover'));
+    const z=zelleBei(e.clientX,e.clientY);if(z&&!z.classList.contains('fest'))z.classList.add('ziel-hover');const sl=slotBei(e.clientX,e.clientY);if(sl)sl.classList.add('ziel-hover')}
+});
+document.addEventListener('pointerup',e=>{
+  if(!zug)return;const z0=zug;zug=null;
+  document.querySelectorAll('.ziel-hover').forEach(z=>z.classList.remove('ziel-hover'));
+  if(z0.ghost){z0.ghost.remove();
+    const sl=slotBei(e.clientX,e.clientY);
+    if(sl&&!z0.von){eigen[sl.dataset.id][+sl.dataset.i].art=z0.art;marken=null;zeichneCode();return}
+    const z=zelleBei(e.clientX,e.clientY);
+    if(z0.von)delete feld[key(+z0.von.dataset.r,+z0.von.dataset.c)];
+    if(z&&!z.classList.contains('fest'))feld[key(+z.dataset.r,+z.dataset.c)]=z0.art;
+    aendern();return}
+  // Tippen
+  if(z0.pk){gewaehlt=gewaehlt===z0.art?null:z0.art;document.querySelectorAll('.pk').forEach(p=>p.classList.toggle('gewaehlt',p.dataset.art===gewaehlt))}
+  else if(z0.von){const k=key(+z0.von.dataset.r,+z0.von.dataset.c);if(gewaehlt&&feld[k]!==gewaehlt)feld[k]=gewaehlt;else delete feld[k];aendern()}
+});
+document.addEventListener('pointercancel',()=>{if(zug&&zug.ghost)zug.ghost.remove();zug=null});
+
+$('rechtsCodes').addEventListener('click',e=>{
+  const a=e.target.closest('button.anz'),sl=e.target.closest('.slot'),pl=e.target.closest('[data-plus]');
+  if(a){const g=eigen[a.dataset.id][+a.dataset.i];g.n=g.n%9+1}
+  else if(sl){const g=eigen[sl.dataset.id][+sl.dataset.i];g.art=gewaehlt&&g.art!==gewaehlt?gewaehlt:null}
+  else if(pl)eigen[pl.dataset.plus].push({art:null,n:1});
+  else return;
+  marken=null;zeichneCode();
+});
+function setzeModus(m){modus=m;$('mSelbst').setAttribute('aria-pressed',m==='selbst');$('mAuto').setAttribute('aria-pressed',m==='auto');$('pruefen').hidden=$('codeLeeren').hidden=m==='auto';marken=null;melde('');zeichneCode()}
+$('mSelbst').onclick=()=>setzeModus('selbst');$('mAuto').onclick=()=>setzeModus('auto');
+$('pruefen').onclick=pruefe;
+$('codeLeeren').onclick=()=>{eigen={A:leer(),B:leer()};marken=null;melde('');zeichneCode()};
+$('los').onclick=los;
+$('schritt').onclick=()=>{if(fertig)return;takt()};
+$('zurueck').onclick=zurueck;
+$('leeren').onclick=()=>{feld={};aendern()};
+$('ton').onclick=e=>{tonAn=!tonAn;e.target.textContent=tonAn?'Ton an':'Ton aus';e.target.setAttribute('aria-pressed',tonAn)};
+$('tempo').oninput=()=>{if(laeuft){clearInterval(timer);timer=setInterval(takt,tempo())}};
+$('beispiel').onclick=()=>{
+  feld={};
+  [[7,0],[6,0],[5,0],[4,0],[3,0]].forEach(([r,c])=>feld[key(r,c)]='geradeaus');feld[key(2,0)]='ziel';
+  feld[key(7,4)]='polizei';feld[key(6,4)]='links';feld[key(6,3)]='geradeaus';feld[key(6,2)]='geradeaus';feld[key(6,1)]='rechts';
+  feld[key(5,1)]='geradeaus';feld[key(4,1)]='geradeaus';feld[key(3,1)]='geradeaus';feld[key(2,1)]='ziel';
+  aendern()};
+zeichneFeld();zurueck();
+}
+</script>
+</body></html>
