@@ -29,9 +29,9 @@ main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:22px;
 .brett{position:relative;width:min(92vw,calc((100vh - 190px)*5/9),430px);aspect-ratio:5/9;background:var(--feld);border:3px solid var(--ink);border-radius:10px;padding:0;touch-action:none;user-select:none}
 .raster{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(9,1fr)}
 .z{border:1px dashed var(--line);display:grid;place-items:center;position:relative}
-.z img{width:86%;height:86%;border-radius:12%;display:block;pointer-events:none;transition:transform .2s}
+.z img{width:86%;height:86%;border-radius:12%;display:block;pointer-events:none;transition:transform .25s;transform:rotate(var(--rot,0deg))}
 .z.fest img{opacity:.95}
-.z.liest img{transform:scale(1.08);box-shadow:0 0 0 3px var(--marker)}
+.z.liest img{transform:rotate(var(--rot,0deg)) scale(1.08);box-shadow:0 0 0 3px var(--marker)}
 .z.ziel-hover{background:color-mix(in srgb,var(--akzent) 18%,transparent)}
 .zbadge{position:absolute;bottom:2px;right:4px;font:700 13px var(--font-headline);color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
 .schnecke{position:absolute;width:20%;height:calc(100%/9);left:0;top:0;pointer-events:none;transition:left var(--t,.7s) ease-in-out,top var(--t,.7s) ease-in-out;z-index:3}
@@ -77,6 +77,10 @@ button.anz{min-height:0;padding:0;border-width:2px;border-color:var(--line);curs
 .hinweis{color:var(--muted);font-size:15px;margin:6px 0 0}
 .regel{color:var(--muted);font-size:15px;margin:0}
 @media(prefers-reduced-motion:reduce){.schnecke,.schnecke .dreh{transition:none}.schnecke.polizei .blaulicht,.schnecke.wackel .dreh{animation:none}}
+dialog.clip{border:0;border-radius:16px;padding:12px;background:#fff;max-width:92vw}
+dialog.clip::backdrop{background:rgba(26,34,48,.55)}
+dialog.clip video{display:block;width:min(1100px,88vw);border-radius:10px}
+dialog.clip form{text-align:right;margin-top:10px}
 </style></head><body>
 <header><h1>Verfolgungsjagd</h1><p>Karten aufs Feld ziehen, dann „Los“. Erwischt, wenn die Polizei den Räuber berührt.</p></header>
 <main>
@@ -102,9 +106,10 @@ button.anz{min-height:0;padding:0;border-width:2px;border-color:var(--line);curs
     <button id="leeren">Feld leeren</button>
     <button id="codeLeeren">Code leeren</button>
     <button id="ton" aria-pressed="true">Ton an</button>
+    <button id="clipKnopf">Clip ansehen</button>
     <label class="tempo">Tempo <input type="range" id="tempo" min="300" max="1500" step="100" value="900" style="direction:rtl"></label>
   </div>
-  <p class="regel">Tippen: Karte wählen, dann aufs Feld tippen. Karte auf dem Feld antippen oder vom Feld ziehen: weg. Im Code: Karte ins leere Feld ziehen, Zahl antippen zählt hoch.</p>
+  <p class="regel">Tippen: Karte wählen, dann aufs Feld tippen. Karte auf dem Feld antippen: drehen. Vom Feld ziehen: weg. Im Code: Karte ins leere Feld ziehen, Zahl antippen zählt hoch.</p>
 </section>
 </main>
 <script>
@@ -115,6 +120,7 @@ const ARTEN=['geradeaus','links','rechts','polizei','ziel'];
 const SP=5,ZE=9,STARTS={A:[8,0],B:[8,4]};
 const SVG={A:`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="55" rx="22" ry="40" fill="#fbfbfb" stroke="#c9d0d4" stroke-width="2"/><path d="M40 22 L33 6 M60 22 L67 6" stroke="#e9ecee" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="6" r="7" fill="#fff" stroke="#9aa5ab" stroke-width="1.5"/><circle cx="34" cy="5" r="3.4" fill="#1e2a30"/><circle cx="67" cy="6" r="7" fill="#fff" stroke="#9aa5ab" stroke-width="1.5"/><circle cx="66" cy="5" r="3.4" fill="#1e2a30"/><path d="M43 26 Q50 31 57 26" stroke="#9aa5ab" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="50" cy="62" r="30" fill="#f08a24"/><circle cx="50" cy="62" r="21" fill="#ffffff"/><circle cx="52" cy="64" r="14" fill="#f4a04a"/><circle class="blaulicht" cx="50" cy="40" r="8" fill="#2f6fe0" stroke="#fff" stroke-width="2"/></svg>`,B:`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="55" rx="22" ry="40" fill="#fbfbfb" stroke="#c9d0d4" stroke-width="2"/><path d="M40 22 L33 6 M60 22 L67 6" stroke="#e9ecee" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="6" r="7" fill="#fff" stroke="#9aa5ab" stroke-width="1.5"/><circle cx="34" cy="5" r="3.4" fill="#1e2a30"/><circle cx="67" cy="6" r="7" fill="#fff" stroke="#9aa5ab" stroke-width="1.5"/><circle cx="66" cy="5" r="3.4" fill="#1e2a30"/><path d="M43 26 Q50 31 57 26" stroke="#9aa5ab" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="50" cy="62" r="30" fill="#e2569b"/><circle cx="50" cy="62" r="21" fill="#ffffff"/><circle cx="52" cy="64" r="14" fill="#ee86b8"/><circle class="blaulicht" cx="50" cy="40" r="8" fill="#2f6fe0" stroke="#fff" stroke-width="2"/></svg>`};
 let feld={};      // "r,c" -> art
+let dreh={};      // "r,c" -> Grad, nur Optik
 let gewaehlt=null,laeuft=false,timer=null,tonAn=true,fertig=false;
 let sn={};
 let modus='selbst',marken=null;
@@ -137,7 +143,7 @@ function zeichneFeld(){
   for(let r=0;r<ZE;r++)for(let c=0;c<SP;c++){
     const z=zelle(r,c),s=istStart(r,c),art=s?'start':feld[key(r,c)];
     z.classList.toggle('fest',s);
-    z.innerHTML=art?`<img src="${BILD[art]}" alt="${NAME[art]}">`+(s?`<span class="zbadge" style="background:${c===0?'var(--orange)':'var(--pink)'}">${c===0?'A':'B'}</span>`:''):'';
+    z.innerHTML=art?`<img src="${BILD[art]}" alt="${NAME[art]}" style="--rot:${s?0:(dreh[key(r,c)]||0)}deg">`+(s?`<span class="zbadge" style="background:${c===0?'var(--orange)':'var(--pink)'}">${c===0?'A':'B'}</span>`:''):'';
   }
   zeichneCode();
 }
@@ -155,6 +161,14 @@ function liesSchritt(s){
   if(r<0||r>=ZE||c<0||c>=SP)return{art,stop:'Fährt über den Rand',d};
   return{art,r,c,d};
 }
+function richtungen(){
+  const m={};
+  for(const id of ['A','B']){const s=neueSchnecke(id);
+    for(let i=0;i<60;i++){const k=key(s.r,s.c);if(!(k in m))m[k]=s.d;const x=liesSchritt(s);if(x.stop)break;s.r=x.r;s.c=x.c;s.d=x.d;s.erster=false}}
+  return m;
+}
+function richte(k){const m=richtungen();dreh[k]=(m[k]||0)*90}
+function drehe(z){const k=key(+z.dataset.r,+z.dataset.c);dreh[k]=(dreh[k]||0)+90;const im=z.querySelector('img');if(im)im.style.setProperty('--rot',dreh[k]+'deg')}
 function neueSchnecke(id){const[r,c]=STARTS[id];return{id,r,c,d:0,rot:0,erster:true,stop:null,polizei:false}}
 function spur(id){
   const s=neueSchnecke(id),liste=[];let ende='';
@@ -274,7 +288,7 @@ document.addEventListener('pointerdown',e=>{
   const pk=e.target.closest('.pk'),z=e.target.closest('.z');
   if(pk)zug={art:pk.dataset.art,von:null,x:e.clientX,y:e.clientY,pk};
   else if(z&&!z.classList.contains('fest')&&feld[key(+z.dataset.r,+z.dataset.c)])zug={art:feld[key(+z.dataset.r,+z.dataset.c)],von:z,x:e.clientX,y:e.clientY};
-  else if(z&&!z.classList.contains('fest')&&gewaehlt){feld[key(+z.dataset.r,+z.dataset.c)]=gewaehlt;aendern();return}
+  else if(z&&!z.classList.contains('fest')&&gewaehlt){const k=key(+z.dataset.r,+z.dataset.c);feld[k]=gewaehlt;richte(k);aendern();return}
   else return;
   e.preventDefault();
 });
@@ -292,12 +306,12 @@ document.addEventListener('pointerup',e=>{
     const sl=slotBei(e.clientX,e.clientY);
     if(sl&&!z0.von){eigen[sl.dataset.id][+sl.dataset.i].art=z0.art;marken=null;zeichneCode();return}
     const z=zelleBei(e.clientX,e.clientY);
-    if(z0.von)delete feld[key(+z0.von.dataset.r,+z0.von.dataset.c)];
-    if(z&&!z.classList.contains('fest'))feld[key(+z.dataset.r,+z.dataset.c)]=z0.art;
+    if(z0.von){const k0=key(+z0.von.dataset.r,+z0.von.dataset.c);delete feld[k0];delete dreh[k0]}
+    if(z&&!z.classList.contains('fest')){const k=key(+z.dataset.r,+z.dataset.c);feld[k]=z0.art;richte(k)}
     aendern();return}
   // Tippen
   if(z0.pk){gewaehlt=gewaehlt===z0.art?null:z0.art;document.querySelectorAll('.pk').forEach(p=>p.classList.toggle('gewaehlt',p.dataset.art===gewaehlt))}
-  else if(z0.von){const k=key(+z0.von.dataset.r,+z0.von.dataset.c);if(gewaehlt&&feld[k]!==gewaehlt)feld[k]=gewaehlt;else delete feld[k];aendern()}
+  else if(z0.von){const k=key(+z0.von.dataset.r,+z0.von.dataset.c);if(gewaehlt&&feld[k]!==gewaehlt){feld[k]=gewaehlt;richte(k);aendern()}else drehe(z0.von)}
 });
 document.addEventListener('pointercancel',()=>{if(zug&&zug.ghost)zug.ghost.remove();zug=null});
 
@@ -316,7 +330,7 @@ $('codeLeeren').onclick=()=>{eigen={A:leer(),B:leer()};marken=null;melde('');zei
 $('los').onclick=los;
 $('schritt').onclick=()=>{if(fertig)return;takt()};
 $('zurueck').onclick=zurueck;
-$('leeren').onclick=()=>{feld={};aendern()};
+$('leeren').onclick=()=>{feld={};dreh={};aendern()};
 $('ton').onclick=e=>{tonAn=!tonAn;e.target.textContent=tonAn?'Ton an':'Ton aus';e.target.setAttribute('aria-pressed',tonAn)};
 $('tempo').oninput=()=>{if(laeuft){clearInterval(timer);timer=setInterval(takt,tempo())}};
 $('beispiel').onclick=()=>{
@@ -324,8 +338,16 @@ $('beispiel').onclick=()=>{
   [[7,0],[6,0],[5,0],[4,0],[3,0]].forEach(([r,c])=>feld[key(r,c)]='geradeaus');feld[key(2,0)]='ziel';
   feld[key(7,4)]='polizei';feld[key(6,4)]='links';feld[key(6,3)]='geradeaus';feld[key(6,2)]='geradeaus';feld[key(6,1)]='rechts';
   feld[key(5,1)]='geradeaus';feld[key(4,1)]='geradeaus';feld[key(3,1)]='geradeaus';feld[key(2,1)]='ziel';
+  const m=richtungen();dreh={};for(const k in feld)dreh[k]=(m[k]||0)*90;
   aendern()};
 zeichneFeld();zurueck();
 }
+</script>
+<dialog class="clip" id="clipDialog"><video id="clipVideo" src="Quobo%20Verfolgungsjagd%20Clip.mp4" controls playsinline preload="metadata"></video><form method="dialog"><button>Schließen</button></form></dialog>
+<script>
+{const d=document.getElementById('clipDialog'),v=document.getElementById('clipVideo');
+document.getElementById('clipKnopf').onclick=()=>{d.showModal();v.currentTime=0;v.play().catch(()=>{});};
+d.addEventListener('close',()=>v.pause());
+v.addEventListener('error',()=>{document.getElementById('clipKnopf').hidden=true});}
 </script>
 </body></html>
